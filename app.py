@@ -31,7 +31,7 @@ app.config.update(
 
 app.wsgi_app = ProxyFix(
     app.wsgi_app,
-    x_for=0,
+    x_for=1 if IS_PRODUCTION else 0,
     x_proto=1
 )
 
@@ -187,7 +187,7 @@ def login():
 
         db = get_db()
 
-        client_ip = request.headers.get("X-Real-IP") or request.remote_addr
+        client_ip = request.remote_addr
 
         WINDOW, MAX_FAILURES = "-15 minutes", 5
         failures = db.execute(

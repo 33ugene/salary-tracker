@@ -47,3 +47,26 @@ def test_post_without_csrf_token(client, app):
 
     assert response.status_code == 400
     
+    
+def test_login_throttle_ignores_spoofed_x_real_ip(client, app):
+    """Changing the X-Real-IP header must not reset the failed-login counter."""
+    create_test_user(app.config["DATABASE"])
+
+    with client.session_transaction() as session:
+        session["csrf_token"] = "test-token"
+
+    statuses = []
+    for attempt in range(7):
+        response = client.post(
+            "/login",
+            data={
+                "username": "eugene",
+                "password": f"WrongPassword{attempt}",
+                "csrf_token": "test-token",
+            },
+            headers={"X-Real-IP": f"10.0.0.{attempt}"},
+        )
+        statuses.append(response.status_code)
+
+    assert statuses[:5] == [200] * 5
+    assert statuses[5:] == [429, 429]
