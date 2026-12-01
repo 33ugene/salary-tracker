@@ -90,6 +90,40 @@ def test_user_cannot_delete_another_users_record(client, app):
 
     assert record is not None
 
+def test_user_cannot_edit_another_users_record(client, app):
+    """Editing another user's record is refused and leaves the record unchanged."""
+    owner_id = create_user(app, "record_owner")
+    other_user_id = create_user(app, "other_user")
+
+    record_id = create_record(app, owner_id)
+
+    log_in(client, other_user_id)
+
+    response = client.post(
+        f"/edit/{record_id}",
+        data={
+            "csrf_token": "test-csrf-token",
+            "income_type": "Freelance",
+            "date": "2026-12-01",
+            "quantity": "5",
+            "rate_per_unit": "99.00",
+            "description": "Changed by someone else",
+        },
+    )
+
+    assert response.status_code == 302
+    assert response.headers["Location"] == "/records"
+
+    db = sqlite3.connect(app.config["DATABASE"])
+    record = db.execute(
+        "SELECT date, income_type, description, quantity, rate_per_unit "
+        "FROM income_records WHERE id = ?",
+        (record_id,),
+    ).fetchone()
+    db.close()
+
+    assert record == ("2026-11-23", "Teaching", "Test class", 2, 2500)
+
 
 def test_delete_with_extremely_large_id_does_not_return_500(client, app):
     """An ID outside SQLite's integer range should be handled safely."""
